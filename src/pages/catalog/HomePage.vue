@@ -4,10 +4,14 @@ import { RouterLink, useRouter } from 'vue-router'
 import VehicleCard from '../../components/VehicleCard.vue'
 import { vehicleService } from '../../services/vehicle.service'
 import { brandService } from '../../services/brand.service'
+import { createWhatsAppUrl } from '../../config/company'
+import { useAppearance } from '../../composables/useAppearance'
 import type { CarBrand } from '../../types/entidades/brand'
 import type { PublicVehicle, VehicleFilters } from '../../types/entidades/vehicle'
 
 const router = useRouter()
+const { appearance } = useAppearance()
+const heroBackground = computed(() => `linear-gradient(90deg, rgba(9,11,14,.86) 0%, rgba(9,11,14,.47) 42%, rgba(9,11,14,.04) 78%), url(${JSON.stringify(appearance.value.bannerUrl)})`)
 const filters = ref<VehicleFilters | null>(null)
 const allBrands = ref<CarBrand[]>([])
 const normalizeBrand = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR')
@@ -24,6 +28,7 @@ const brand = ref<string | null>(null)
 const model = ref<string | null>(null)
 const year = ref<number | null>(null)
 const search = ref('')
+const consignmentUrl = createWhatsAppUrl('Olá! Vim pelo site da TopCar e gostaria de saber como funciona a consignação do meu veículo.')
 const models = computed(() => [...new Set((filters.value?.combinations ?? [])
   .filter(item => !brand.value || item.brand === brand.value).map(item => item.model))].sort())
 const years = computed(() => [...new Set((filters.value?.combinations ?? [])
@@ -57,13 +62,13 @@ onMounted(async () => {
   <div class="home-page">
     <section class="hero">
       <div class="container hero-content">
-        <div class="hero-copy">
-          <h1>O próximo capítulo começa no <em>carro certo.</em></h1>
+        <div v-if="appearance.mostrarTextoBanner" class="hero-copy">
+          <h1><span class="hero-title-main">SEU MELHOR NEGÓCIO É AQUI</span><em class="hero-title-signature">TOPCAR AUTOMÓVEIS SEMPRE COM VOCÊ</em></h1>
           <p>Encontre seu próximo veículo com informação clara, boas oportunidades e atendimento de verdade.</p>
           <RouterLink to="/estoque" class="btn btn-red">Explorar estoque <q-icon name="arrow_forward" /></RouterLink>
         </div>
       </div>
-      <div class="hero-photo" aria-hidden="true"></div>
+      <div class="hero-photo" :style="{ backgroundImage: heroBackground }" aria-hidden="true"></div>
     </section>
 
     <div class="container hero-search-wrap">
@@ -87,6 +92,17 @@ onMounted(async () => {
     <section v-if="offers.length" class="section offers-section">
       <div class="container"><div class="section-heading"><div><span class="section-label">{{ demoCatalog ? 'Prévia do catálogo' : 'Destaques do estoque' }}</span><h2>{{ demoCatalog ? 'Veja como ficará o estoque' : 'Encontre seu próximo carro' }}</h2><p>{{ demoCatalog ? 'Veículos ilustrativos para demonstrar a experiência do site.' : 'Conheça alguns veículos disponíveis no catálogo.' }}</p></div><RouterLink to="/estoque" class="text-link">Ver mais <q-icon name="arrow_forward" /></RouterLink></div>
         <div class="vehicle-grid"><VehicleCard v-for="vehicle in offers" :key="vehicle.id" :vehicle="vehicle" /></div>
+      </div>
+    </section>
+
+    <section class="section consignment-section" aria-labelledby="consignment-title">
+      <div class="container consignment-layout">
+        <div class="consignment-copy">
+          <span class="section-label">Consignação de veículos</span>
+          <h2 id="consignment-title">Quer vender seu carro? <span>Conte com a TopCar.</span></h2>
+          <p>A TopCar também trabalha com consignação. Fale com nossa equipe para conhecer as condições e saber como podemos ajudar a apresentar seu veículo a novos compradores.</p>
+          <a :href="consignmentUrl" target="_blank" rel="noopener noreferrer" class="btn btn-red"><q-icon name="chat" /> Falar sobre consignação <q-icon name="arrow_forward" /></a>
+        </div>
       </div>
     </section>
 

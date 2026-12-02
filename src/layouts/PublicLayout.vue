@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 import { company } from '../config/company'
+import { useAppearance } from '../composables/useAppearance'
 
 const menuOpen = ref(false)
+const { appearance, load } = useAppearance()
+onMounted(() => { void load().catch(() => {}) })
 </script>
 
 <template>
@@ -11,7 +14,7 @@ const menuOpen = ref(false)
     <header class="site-header">
       <div class="container header-content">
         <RouterLink to="/" class="brand" aria-label="TopCar Automóveis, início" @click="menuOpen = false">
-          <span class="brand-logo-frame"><img src="/logo/Logo.jpeg" alt="TopCar Automóveis" /></span>
+          <span class="brand-logo-frame" :class="{ 'brand-logo-frame--seasonal': appearance.logoAtiva === 'azul' || appearance.logoAtiva === 'rosa', 'brand-logo-frame--custom': appearance.logoAtiva === 'personalizada' }"><img :src="appearance.logoUrl" alt="TopCar Automóveis" /></span>
         </RouterLink>
         <button class="menu-toggle" type="button" :aria-expanded="menuOpen" aria-label="Abrir navegação" @click="menuOpen = !menuOpen"><q-icon :name="menuOpen ? 'close' : 'menu'" /></button>
         <nav :class="{ open: menuOpen }" aria-label="Navegação principal">

@@ -13,6 +13,7 @@ import StockExitPage from '../pages/dashboard/StockExitPage.vue'
 import VehiclesPage from '../pages/dashboard/VehiclesPage.vue'
 import VehicleFormPage from '../pages/dashboard/VehicleFormPage.vue'
 import UsersPage from '../pages/dashboard/UsersPage.vue'
+import AppearancePage from '../pages/dashboard/AppearancePage.vue'
 import ErrorNotFound from '../pages/ErrorNotFound.vue'
 
 function traduzirRotaAntiga(caminho: string): string {
@@ -52,6 +53,7 @@ export const routes: RouteRecordRaw[] = [
       { path: 'veiculos/novo', component: VehicleFormPage, meta: { permissao: 'veiculos.criar' } },
       { path: 'veiculos/:id', component: VehicleFormPage },
       { path: 'usuarios', component: UsersPage, meta: { permissao: 'usuarios.gerenciar' } },
+      { path: 'aparencia', component: AppearancePage, meta: { permissao: 'usuarios.gerenciar' } },
     ],
   },
   {
