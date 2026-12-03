@@ -3,6 +3,7 @@ import { appearanceService, type SiteAppearance } from '../services/appearance.s
 
 const appearance = ref<SiteAppearance>({
   bannerUrl: '/images/topcar-showroom.png',
+  banners: [{ id: null, url: '/images/topcar-showroom.png' }],
   mostrarTextoBanner: true,
   logoAtiva: 'normal',
   logoUrl: '/logo/Logo.jpeg',

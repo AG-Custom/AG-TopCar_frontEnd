@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import VehicleCard from '../../components/VehicleCard.vue'
 import { vehicleService } from '../../services/vehicle.service'
@@ -11,7 +11,30 @@ import type { PublicVehicle, VehicleFilters } from '../../types/entidades/vehicl
 
 const router = useRouter()
 const { appearance } = useAppearance()
-const heroBackground = computed(() => `linear-gradient(90deg, rgba(9,11,14,.86) 0%, rgba(9,11,14,.47) 42%, rgba(9,11,14,.04) 78%), url(${JSON.stringify(appearance.value.bannerUrl)})`)
+const bannerUrls = computed(() => appearance.value.banners?.length
+  ? appearance.value.banners.map(banner => banner.url)
+  : [appearance.value.bannerUrl])
+const activeBanner = ref(0)
+let bannerTimer: ReturnType<typeof setInterval> | undefined
+function stopBannerTimer() { if (bannerTimer) clearInterval(bannerTimer); bannerTimer = undefined }
+function startBannerTimer() {
+  stopBannerTimer()
+  if (bannerUrls.value.length > 1) bannerTimer = setInterval(() => {
+    activeBanner.value = (activeBanner.value + 1) % bannerUrls.value.length
+  }, 4000)
+}
+function showBanner(index: number) {
+  activeBanner.value = (index + bannerUrls.value.length) % bannerUrls.value.length
+  startBannerTimer()
+}
+watch(bannerUrls, urls => {
+  activeBanner.value = 0
+  if (urls.length) startBannerTimer()
+}, { immediate: true })
+onUnmounted(stopBannerTimer)
+function heroBackground(url: string) {
+  return `linear-gradient(90deg, rgba(9,11,14,.86) 0%, rgba(9,11,14,.47) 42%, rgba(9,11,14,.04) 78%), url(${JSON.stringify(url)})`
+}
 const filters = ref<VehicleFilters | null>(null)
 const allBrands = ref<CarBrand[]>([])
 const normalizeBrand = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR')
@@ -68,7 +91,19 @@ onMounted(async () => {
           <RouterLink to="/estoque" class="btn btn-red">Explorar estoque <q-icon name="arrow_forward" /></RouterLink>
         </div>
       </div>
-      <div class="hero-photo" :style="{ backgroundImage: heroBackground }" aria-hidden="true"></div>
+      <div v-for="(url, index) in bannerUrls" :key="url" class="hero-photo"
+        :class="{ 'is-active': activeBanner === index }" :style="{ backgroundImage: heroBackground(url) }" aria-hidden="true"></div>
+      <template v-if="bannerUrls.length > 1">
+        <button type="button" class="hero-arrow hero-arrow--previous" aria-label="Imagem anterior"
+          @click="showBanner(activeBanner - 1)"><q-icon name="chevron_left" /></button>
+        <button type="button" class="hero-arrow hero-arrow--next" aria-label="Próxima imagem"
+          @click="showBanner(activeBanner + 1)"><q-icon name="chevron_right" /></button>
+      </template>
+      <div v-if="bannerUrls.length > 1" class="hero-dots" aria-label="Imagens do banner">
+        <button v-for="(_, index) in bannerUrls" :key="index" type="button" class="hero-dot"
+          :class="{ 'is-active': activeBanner === index }" :aria-label="`Mostrar banner ${index + 1}`"
+          :aria-pressed="activeBanner === index" @click="showBanner(index)"></button>
+      </div>
     </section>
 
     <div class="container hero-search-wrap">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue'
 import { useAppearance } from '../../composables/useAppearance'
 import { useNotificacao } from '../../composables/useNotificacao'
@@ -12,11 +12,15 @@ const error = ref('')
 const loading = ref(true)
 const busy = ref(false)
 const bannerFile = ref<File | null>(null)
+const additionalBannerFile = ref<File | null>(null)
 const logoFile = ref<File | null>(null)
 const bannerInput = ref<HTMLInputElement | null>(null)
+const additionalBannerInput = ref<HTMLInputElement | null>(null)
 const logoInput = ref<HTMLInputElement | null>(null)
 const selectedLogo = ref<LogoVariant>('normal')
 const showBannerText = ref(true)
+const banners = computed(() => appearance.value.banners?.length
+  ? appearance.value.banners : [{ id: null, url: appearance.value.bannerUrl }])
 const variants: Array<{ value: LogoVariant; label: string }> = [
   { value: 'normal', label: 'Normal' },
   { value: 'azul', label: 'Novembro Azul' },
@@ -24,18 +28,20 @@ const variants: Array<{ value: LogoVariant; label: string }> = [
   { value: 'personalizada', label: 'Personalizada' },
 ]
 
-function selectFile(event: Event, kind: 'banner' | 'logo') {
+function selectFile(event: Event, kind: 'banner' | 'additionalBanner' | 'logo') {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0] ?? null
   if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000)) {
     error.value = 'Selecione uma imagem JPG, PNG ou WebP de até 10 MB.'
     input.value = ''
     if (kind === 'banner') bannerFile.value = null
+    else if (kind === 'additionalBanner') additionalBannerFile.value = null
     else logoFile.value = null
     return
   }
   error.value = ''
   if (kind === 'banner') bannerFile.value = file
+  else if (kind === 'additionalBanner') additionalBannerFile.value = file
   else logoFile.value = file
 }
 
@@ -71,6 +77,29 @@ async function uploadBanner() {
   finally { busy.value = false }
 }
 
+async function addBanner() {
+  if (!additionalBannerFile.value || banners.value.length >= 5) return
+  busy.value = true
+  error.value = ''
+  try {
+    set(await appearanceService.addBanner(additionalBannerFile.value))
+    additionalBannerFile.value = null
+    if (additionalBannerInput.value) additionalBannerInput.value.value = ''
+    notify.sucesso('Imagem adicionada ao carrossel.')
+  } catch (cause) { error.value = getApiErrorMessage(cause) }
+  finally { busy.value = false }
+}
+
+async function removeBanner(id: number) {
+  busy.value = true
+  error.value = ''
+  try {
+    set(await appearanceService.removeBanner(id))
+    notify.sucesso('Imagem removida do carrossel.')
+  } catch (cause) { error.value = getApiErrorMessage(cause) }
+  finally { busy.value = false }
+}
+
 async function uploadLogo() {
   if (!logoFile.value) return
   busy.value = true
@@ -93,12 +122,27 @@ async function uploadLogo() {
     <div v-if="loading" class="state-panel"><q-spinner size="30px" color="primary" /><p>Carregando aparência...</p></div>
     <template v-else>
       <div class="appearance-card">
-        <div class="appearance-card-heading"><div><span class="section-label">Banner principal</span><h2>Imagem de destaque</h2></div></div>
-        <img class="appearance-banner-preview" :src="appearance.bannerUrl" alt="Imagem atual do banner principal" />
-        <p>Envie uma imagem horizontal em JPG, PNG ou WebP de até 10 MB. A nova imagem ficará no bucket R2.</p>
+        <div class="appearance-card-heading"><div><span class="section-label">Banner principal</span><h2>Imagens do banner</h2></div></div>
+        <p>Use imagens horizontais de <strong>1920 × 720 px</strong> (proporção 8:3), em JPG, PNG ou WebP, com até 10 MB cada. Mantenha o assunto principal no centro para o corte em celulares. As imagens ficam no bucket R2.</p>
+        <p>{{ banners.length }} de 5 imagens.</p>
+        <div class="appearance-banners">
+          <div v-for="(banner, index) in banners" :key="banner.id ?? 'principal'" class="appearance-banner-item">
+            <img :src="banner.url" :alt="`Imagem ${index + 1} do banner`" />
+            <div class="appearance-banner-item-footer">
+              <strong>{{ index === 0 ? 'Imagem principal' : `Imagem ${index + 1}` }}</strong>
+              <button v-if="banner.id !== null" type="button" class="appearance-remove-banner" :disabled="busy" :aria-label="`Remover imagem ${index + 1}`" @click="removeBanner(banner.id)">Remover</button>
+            </div>
+          </div>
+        </div>
+        <p class="appearance-hint">Substituir a imagem principal:</p>
         <div class="appearance-upload-row">
           <input ref="bannerInput" class="editor-file-input" type="file" accept=".jpg,.jpeg,.png,.webp" :disabled="busy" aria-label="Anexar imagem do banner" @change="selectFile($event, 'banner')" />
-          <button type="button" class="btn btn-red" :disabled="!bannerFile || busy" @click="uploadBanner">Enviar banner</button>
+          <button type="button" class="btn btn-red" :disabled="!bannerFile || busy" @click="uploadBanner">Substituir</button>
+        </div>
+        <p class="appearance-hint">Adicionar uma imagem ao carrossel:</p>
+        <div class="appearance-upload-row">
+          <input ref="additionalBannerInput" class="editor-file-input" type="file" accept=".jpg,.jpeg,.png,.webp" :disabled="busy || banners.length >= 5" aria-label="Anexar imagem ao carrossel" @change="selectFile($event, 'additionalBanner')" />
+          <button type="button" class="btn btn-dark" :disabled="!additionalBannerFile || busy || banners.length >= 5" @click="addBanner">Adicionar imagem</button>
         </div>
         <q-toggle v-model="showBannerText" label="Mostrar texto e botão sobre o banner" color="primary" :disable="busy" />
       </div>
