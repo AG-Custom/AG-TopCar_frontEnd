@@ -280,7 +280,11 @@ a { color: inherit; text-decoration: none; }
 .editor-file-input::file-selector-button { border: 0; border-radius: 6px; background: #c2182b; color: #fff; font-weight: 700; padding: 10px 14px; margin-right: 14px; cursor: pointer; }
 .editor-file-input:disabled { opacity: .6; cursor: default; }
 .editor-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }
-.editor-image { border: 1px solid #e4e8ed; border-radius: 7px; overflow: hidden; }
+.editor-image { border: 1px solid #e4e8ed; border-radius: 7px; overflow: hidden; cursor: grab; transition: border-color .15s, box-shadow .15s, opacity .15s; }
+.editor-image:active { cursor: grabbing; }
+.editor-image.is-dragging { opacity: .45; }
+.editor-image.is-drag-target { border-color: #c2182b; box-shadow: 0 0 0 2px rgb(194 24 43 / 18%); }
+.editor-image-count { color: #677282; font-size: 14px; margin: 10px 0 0; }
 .editor-image img { width: 100%; aspect-ratio: 1.5; object-fit: cover; }
 .editor-image > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px; font-size: 12px; }
 .editor-image button { border: 0; background: #f6f7f8; color: #c2182b; border-radius: 4px; padding: 4px 7px; cursor: pointer; }

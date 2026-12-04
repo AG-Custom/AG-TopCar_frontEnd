@@ -23,6 +23,9 @@ const loading = ref(false)
 const saving = ref(false)
 const imageBusy = ref(false)
 const pendingImages = ref<Array<{ file: File; previewUrl: string }>>([])
+const uploadProgress = ref({ sent: 0, total: 0 })
+const dragging = ref<{ group: 'pending' | 'saved'; index: number } | null>(null)
+const dropTarget = ref<{ group: 'pending' | 'saved'; index: number } | null>(null)
 const imageError = ref('')
 const error = ref('')
 const submitted = ref(false)
@@ -89,6 +92,7 @@ async function save() {
     return
   }
   saving.value = true
+  uploadProgress.value = { sent: 0, total: pendingImages.value.length }
   try {
     const creating = !id.value
     const selectedCount = pendingImages.value.length
@@ -99,6 +103,7 @@ async function save() {
         await adminVehicleService.uploadImage(result.id, item.file)
         URL.revokeObjectURL(item.previewUrl)
         pendingImages.value = pendingImages.value.filter(pending => pending !== item)
+        uploadProgress.value.sent += 1
       } catch (cause) { uploadFailure = cause; break }
     }
     if (uploadFailure) {
@@ -127,7 +132,7 @@ async function save() {
     notify.sucesso(shouldPublish ? 'Veículo salvo e publicado no catálogo.' : selectedCount ? 'Veículo e fotos salvos.' : 'Veículo salvo.')
     await router.push('/administracao/veiculos')
   } catch (cause) { error.value = getApiErrorMessage(cause) }
-  finally { saving.value = false }
+  finally { saving.value = false; uploadProgress.value = { sent: 0, total: 0 } }
 }
 function selectImages(event: Event) {
   const target = event.target as HTMLInputElement
@@ -148,24 +153,68 @@ function removePendingImage(index: number) {
   const [item] = pendingImages.value.splice(index, 1)
   if (item) URL.revokeObjectURL(item.previewUrl)
 }
+function movePendingImage(index: number, direction: number) {
+  const to = index + direction
+  if (to < 0 || to >= pendingImages.value.length) return
+  const [item] = pendingImages.value.splice(index, 1)
+  if (item) pendingImages.value.splice(to, 0, item)
+}
+function startImageDrag(group: 'pending' | 'saved', index: number, event: DragEvent) {
+  if (saving.value || imageBusy.value) { event.preventDefault(); return }
+  dragging.value = { group, index }
+  event.dataTransfer?.setData('text/plain', `${group}:${index}`)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+}
+function overImage(group: 'pending' | 'saved', index: number, event: DragEvent) {
+  if (!dragging.value) return
+  event.preventDefault()
+  if (dragging.value.group !== group || saving.value || imageBusy.value) { dropTarget.value = null; return }
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  dropTarget.value = { group, index }
+}
+function endImageDrag() { dragging.value = null; dropTarget.value = null }
+async function dropImage(group: 'pending' | 'saved', index: number, event: DragEvent) {
+  if (!dragging.value) return
+  event.preventDefault()
+  if (dragging.value.group !== group || saving.value || imageBusy.value) { endImageDrag(); return }
+  const from = dragging.value.index
+  endImageDrag()
+  if (from === index) return
+  if (group === 'pending') {
+    const [item] = pendingImages.value.splice(from, 1)
+    if (item) pendingImages.value.splice(index, 0, item)
+    return
+  }
+  await reorderSavedImages(from, index)
+}
 onBeforeUnmount(() => pendingImages.value.forEach(item => URL.revokeObjectURL(item.previewUrl)))
 async function setPrimary(imageId: string) {
   if (!id.value || !current.value) return
-  imageBusy.value = true
-  try { await adminVehicleService.orderImages(id.value, current.value.images.map(image => ({ ...image, isPrimary: image.id === imageId }))); await load() }
-  catch (cause) { notify.erro(getApiErrorMessage(cause)) }
-  finally { imageBusy.value = false }
-}
-async function moveImage(index: number, direction: number) {
-  if (!id.value || !current.value) return
-  const images = [...current.value.images]
-  const other = index + direction
-  if (other < 0 || other >= images.length) return
-  ;[images[index], images[other]] = [images[other]!, images[index]!]
+  const images = current.value.images.map(image => ({ ...image }))
+  const index = images.findIndex(image => image.id === imageId)
+  if (index < 0) return
+  const [selected] = images.splice(index, 1)
+  images.unshift(selected!)
+  images.forEach((image, position) => { image.isPrimary = position === 0 })
   imageBusy.value = true
   try { await adminVehicleService.orderImages(id.value, images); await load() }
   catch (cause) { notify.erro(getApiErrorMessage(cause)) }
   finally { imageBusy.value = false }
+}
+async function reorderSavedImages(from: number, to: number) {
+  if (!id.value || !current.value) return
+  const images = current.value.images.map(image => ({ ...image }))
+  if (from < 0 || to < 0 || from >= images.length || to >= images.length) return
+  const [image] = images.splice(from, 1)
+  images.splice(to, 0, image!)
+  images.forEach((item, index) => { item.isPrimary = index === 0 })
+  imageBusy.value = true
+  try { await adminVehicleService.orderImages(id.value, images); await load() }
+  catch (cause) { notify.erro(getApiErrorMessage(cause)) }
+  finally { imageBusy.value = false }
+}
+async function moveImage(index: number, direction: number) {
+  await reorderSavedImages(index, index + direction)
 }
 async function removeImage(imageId: string) {
   if (!id.value) return
@@ -235,17 +284,19 @@ onMounted(() => {
         </q-input>
       </div>
       <h2>Fotos</h2>
-      <p>Selecione uma ou mais fotos. Elas serão enviadas ao bucket quando você salvar o veículo. {{ current?.images.length ? 'A foto principal atual será mantida.' : 'A primeira foto será a principal.' }}</p>
+      <p>Selecione várias fotos de uma vez, inclusive mais de 20. Cada foto pode ter até 10 MB. Arraste as miniaturas para definir a ordem; a primeira será a principal. {{ current?.images.length ? 'As fotos já salvas podem ser reordenadas agora; as novas entram após elas quando você salvar.' : 'As fotos novas serão enviadas nessa ordem quando você salvar.' }}</p>
       <input class="editor-file-input" type="file" accept=".jpg,.jpeg,.png,.webp" multiple :disabled="saving || imageBusy" aria-label="Selecionar fotos do veículo" @change="selectImages" />
+      <p v-if="pendingImages.length || current?.images.length" class="editor-image-count">{{ (current?.images.length ?? 0) + pendingImages.length }} {{ (current?.images.length ?? 0) + pendingImages.length === 1 ? 'foto' : 'fotos' }} no veículo{{ pendingImages.length ? ` · ${pendingImages.length} aguardando envio` : '' }}</p>
+      <p v-if="saving && uploadProgress.total" class="editor-image-count" role="status">Enviando fotos: {{ uploadProgress.sent }} de {{ uploadProgress.total }}</p>
       <p v-if="imageError" class="form-error" role="alert">{{ imageError }}</p>
-      <div v-if="pendingImages.length" class="editor-images">
-        <div v-for="(item, index) in pendingImages" :key="item.previewUrl" class="editor-image">
-          <img :src="item.previewUrl" :alt="`Prévia de ${item.file.name}`" />
-          <div><span>{{ item.file.name }} · aguardando envio</span><button type="button" :disabled="saving" @click="removePendingImage(index)">Remover</button></div>
-        </div>
-      </div>
       <div v-if="current?.images.length" class="editor-images">
-        <div v-for="(image, index) in current.images" :key="image.id" class="editor-image"><img :src="image.url" alt="Foto do veículo" /><div><span>{{ image.isPrimary ? 'Principal' : `Foto ${index + 1}` }}</span><button v-if="!image.isPrimary" type="button" :disabled="imageBusy || saving" @click="setPrimary(image.id)">Tornar principal</button><button type="button" :disabled="imageBusy || saving || index === 0" @click="moveImage(index, -1)">←</button><button type="button" :disabled="imageBusy || saving || index === current.images.length - 1" @click="moveImage(index, 1)">→</button><button type="button" :disabled="imageBusy || saving || (current.statusPublicacao === 1 && image.isPrimary)" @click="removeImage(image.id)">Remover</button></div></div>
+        <div v-for="(image, index) in current.images" :key="image.id" class="editor-image" :class="{ 'is-drag-target': dropTarget?.group === 'saved' && dropTarget.index === index, 'is-dragging': dragging?.group === 'saved' && dragging.index === index }" :draggable="!saving && !imageBusy" @dragstart="startImageDrag('saved', index, $event)" @dragover="overImage('saved', index, $event)" @drop="dropImage('saved', index, $event)" @dragend="endImageDrag"><img :src="image.url" :alt="`Foto ${index + 1} do veículo`" /><div><span>{{ image.isPrimary ? 'Principal' : `Foto ${index + 1}` }}</span><button v-if="!image.isPrimary" type="button" :disabled="imageBusy || saving" @click="setPrimary(image.id)">Tornar principal</button><button type="button" :disabled="imageBusy || saving || index === 0" :aria-label="`Mover foto ${index + 1} para antes`" @click="moveImage(index, -1)">←</button><button type="button" :disabled="imageBusy || saving || index === current.images.length - 1" :aria-label="`Mover foto ${index + 1} para depois`" @click="moveImage(index, 1)">→</button><button type="button" :disabled="imageBusy || saving || (current.statusPublicacao === 1 && image.isPrimary)" @click="removeImage(image.id)">Remover</button></div></div>
+      </div>
+      <div v-if="pendingImages.length" class="editor-images">
+        <div v-for="(item, index) in pendingImages" :key="item.previewUrl" class="editor-image" :class="{ 'is-drag-target': dropTarget?.group === 'pending' && dropTarget.index === index, 'is-dragging': dragging?.group === 'pending' && dragging.index === index }" :draggable="!saving && !imageBusy" @dragstart="startImageDrag('pending', index, $event)" @dragover="overImage('pending', index, $event)" @drop="dropImage('pending', index, $event)" @dragend="endImageDrag">
+          <img :src="item.previewUrl" :alt="`Prévia de ${item.file.name}`" />
+          <div><span>{{ !current?.images.length && index === 0 ? 'Principal' : `Foto ${(current?.images.length ?? 0) + index + 1}` }} · {{ item.file.name }}</span><button type="button" :disabled="saving || index === 0" :aria-label="`Mover ${item.file.name} para antes`" @click="movePendingImage(index, -1)">←</button><button type="button" :disabled="saving || index === pendingImages.length - 1" :aria-label="`Mover ${item.file.name} para depois`" @click="movePendingImage(index, 1)">→</button><button type="button" :disabled="saving" @click="removePendingImage(index)">Remover</button></div>
+        </div>
       </div>
       <div class="editor-actions"><q-btn type="submit" color="primary" label="Salvar veículo" :loading="saving" :disable="imageBusy" /><q-btn v-if="current && canPublish" type="button" outline color="primary" :label="current.statusPublicacao === 1 ? 'Ocultar do site' : 'Publicar no site'" :loading="saving" :disable="imageBusy" @click="changePublication" /></div>
     </form>
