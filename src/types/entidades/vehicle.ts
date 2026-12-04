@@ -20,9 +20,9 @@ export interface PublicVehicle {
   color: string
   doors: number
   description: string
-  regularPrice: number
+  regularPrice: number | null
   promotionalPrice: number | null
-  publicPrice: number
+  publicPrice: number | null
   discountPercent: number | null
   features: string[]
   images: VehicleImage[]

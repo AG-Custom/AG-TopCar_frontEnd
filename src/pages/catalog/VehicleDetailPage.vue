@@ -51,7 +51,7 @@ watch(() => route.params.slug, load)
     <div v-if="pending" class="state-panel"><q-spinner size="32px" color="primary" /><p>Carregando veículo…</p></div>
     <div v-else-if="error" class="state-panel" role="alert"><q-icon name="error_outline" /><h2>Não foi possível abrir este veículo</h2><p>{{ error }}</p><RouterLink to="/estoque" class="btn btn-dark">Voltar ao estoque</RouterLink></div>
     <template v-else-if="vehicle">
-      <div class="detail-heading"><div><span class="section-label">{{ vehicle.isDemo ? 'Veículo de demonstração' : 'Disponível no estoque' }}</span><h1>{{ title }}</h1><p>{{ vehicle.version }} · {{ vehicle.manufactureYear }}/{{ vehicle.modelYear }}</p></div><span v-if="vehicle.promotionalPrice && !vehicle.isDemo" class="detail-offer">Preço especial</span></div>
+      <div class="detail-heading"><div><span class="section-label">{{ vehicle.isDemo ? 'Veículo de demonstração' : 'Disponível no estoque' }}</span><h1>{{ title }}{{ vehicle.version ? ` ${vehicle.version}` : '' }}</h1><p>{{ vehicle.manufactureYear }}/{{ vehicle.modelYear }}</p></div><span v-if="vehicle.promotionalPrice && !vehicle.isDemo" class="detail-offer">Preço especial</span></div>
       <div class="detail-grid">
         <div>
           <div class="detail-main-image">

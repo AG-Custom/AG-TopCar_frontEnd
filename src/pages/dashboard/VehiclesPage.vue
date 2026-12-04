@@ -8,6 +8,7 @@ import { stockService } from '../../services/stock.service'
 import { useAuth } from '../../composables/useAuth'
 import { getApiErrorMessage } from '../../utils/apiError'
 import { useNotificacao } from '../../composables/useNotificacao'
+import { formatPrice } from '../../utils/formatters'
 
 type Action = { label: string; icon: string; tone?: 'danger' | 'warning'; disabled?: boolean; action: () => void }
 const router = useRouter()
@@ -91,7 +92,7 @@ onMounted(() => {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <div class="admin-list-card"><div class="admin-list-heading"><strong>Veículos cadastrados</strong><small>{{ total }} {{ total === 1 ? 'veículo encontrado' : 'veículos encontrados' }}</small></div>
       <div class="stock-table-wrap"><table class="stock-table"><thead><tr><th>Código</th><th>Marca</th><th>Modelo</th><th>Ano</th><th>Valor</th><th>Status</th><th>Publicação</th><th>Ações</th></tr></thead><tbody>
-        <tr v-for="vehicle in vehicles" :key="vehicle.id"><td>{{ vehicle.internalCode }}</td><td><strong>{{ vehicle.brand }}</strong></td><td><strong>{{ vehicle.model }}</strong><br /><small>{{ vehicle.version }}</small></td><td>{{ vehicle.modelYear }}</td><td>{{ vehicle.regularPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) }}</td><td>{{ statusLabel(vehicle.status) }}</td><td>{{ vehicle.statusPublicacao === 1 ? 'Publicado' : vehicle.statusPublicacao === 2 ? 'Oculto' : 'Rascunho' }}</td><td><AdminActionMenu :items="actions(vehicle)" /></td></tr>
+        <tr v-for="vehicle in vehicles" :key="vehicle.id"><td>{{ vehicle.internalCode }}</td><td><strong>{{ vehicle.brand }}</strong></td><td><strong>{{ vehicle.model }}</strong><br /><small>{{ vehicle.version }}</small></td><td>{{ vehicle.modelYear }}</td><td>{{ formatPrice(vehicle.promotionalPrice ?? vehicle.regularPrice) }}</td><td>{{ statusLabel(vehicle.status) }}</td><td>{{ vehicle.statusPublicacao === 1 ? 'Publicado' : vehicle.statusPublicacao === 2 ? 'Oculto' : 'Rascunho' }}</td><td><AdminActionMenu :items="actions(vehicle)" /></td></tr>
         <tr v-if="!loading && !vehicles.length"><td colspan="8">Nenhum veículo encontrado.</td></tr>
       </tbody></table></div>
     </div>

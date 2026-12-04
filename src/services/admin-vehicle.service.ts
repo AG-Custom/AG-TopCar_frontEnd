@@ -18,7 +18,7 @@ export interface AdminVehicle {
   color: string
   doors: number
   description: string
-  regularPrice: number
+  regularPrice: number | null
   promotionalPrice: number | null
   situacaoEstoque: number
   statusPublicacao: number
@@ -44,7 +44,7 @@ export interface VehicleInput {
   color: string
   doors: number
   description: string
-  regularPrice: number
+  regularPrice: number | null
   promotionalPrice: number | null
   features: string[]
 }

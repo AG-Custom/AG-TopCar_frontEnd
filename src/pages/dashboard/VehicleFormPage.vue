@@ -49,12 +49,17 @@ function addCustomFeature() {
   customFeature.value = ''
 }
 const movementReason = ref('')
-const form = reactive<VehicleInput>({ internalCode: '', category: 'Carro', brand: '', model: '', version: '', manufactureYear: new Date().getFullYear(), modelYear: new Date().getFullYear(), mileage: 0, fuel: '', transmission: '', color: '', doors: 4, description: '', regularPrice: 0, promotionalPrice: null, features: [] })
+const form = reactive<VehicleInput>({ internalCode: '', category: 'Carro', brand: '', model: '', version: '', manufactureYear: new Date().getFullYear(), modelYear: new Date().getFullYear(), mileage: 0, fuel: '', transmission: '', color: '', doors: 4, description: '', regularPrice: null, promotionalPrice: null, features: [] })
 const requiredText = (value: string) => submitted.value && !value.trim()
 const requiredNumber = (value: number, min: number) => submitted.value &&
   (value === null || value === undefined || String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < min)
-const invalidPromotion = computed(() => submitted.value && form.promotionalPrice != null &&
-  (Number(form.promotionalPrice) <= 0 || Number(form.promotionalPrice) >= Number(form.regularPrice)))
+const optionalPrice = (value: number | null): number | null =>
+  value == null || String(value).trim() === '' ? null : Number(value)
+const invalidRegularPrice = computed(() => submitted.value && optionalPrice(form.regularPrice) !== null &&
+  (!Number.isFinite(Number(form.regularPrice)) || Number(form.regularPrice) <= 0))
+const invalidPromotion = computed(() => submitted.value && optionalPrice(form.promotionalPrice) !== null &&
+  (!Number.isFinite(Number(form.promotionalPrice)) || Number(form.promotionalPrice) <= 0 ||
+    optionalPrice(form.regularPrice) === null || Number(form.promotionalPrice) >= Number(form.regularPrice)))
 async function load() {
   if (!id.value) return
   loading.value = true
@@ -69,11 +74,12 @@ async function load() {
 async function save() {
   error.value = ''
   submitted.value = true
-  const input: VehicleInput = { ...form, internalCode: form.internalCode.trim(), brand: form.brand.trim(), model: form.model.trim(), features: selectedFeatures.value, promotionalPrice: form.promotionalPrice || null }
+  const input: VehicleInput = { ...form, internalCode: form.internalCode.trim(), brand: form.brand.trim(), model: form.model.trim(), features: selectedFeatures.value,
+    regularPrice: optionalPrice(form.regularPrice), promotionalPrice: optionalPrice(form.promotionalPrice) }
   if (!input.internalCode || !input.category || !input.brand || !input.model ||
       requiredNumber(input.manufactureYear, 1886) || requiredNumber(input.modelYear, 1886) || input.modelYear < input.manufactureYear || requiredNumber(input.mileage, 0) ||
       !input.fuel || !input.transmission || !input.color.trim() || requiredNumber(input.doors, 0) ||
-      requiredNumber(input.regularPrice, 0.01) || invalidPromotion.value) {
+      invalidRegularPrice.value || invalidPromotion.value) {
     error.value = 'Revise os campos destacados em vermelho.'
     return
   }
@@ -223,9 +229,9 @@ onMounted(() => {
       <div v-if="selectedFeatures.length" class="selected-features"><span v-for="feature in selectedFeatures" :key="feature">{{ feature }}</span></div>
       <h2>Valores</h2>
       <div class="editor-grid">
-        <q-input v-model.number="form.regularPrice" outlined type="number" step="0.01" min="0" label="Preço regular (R$) *" :error="requiredNumber(form.regularPrice, 0.01)" error-message="Informe um preço maior que zero." />
-        <q-input v-model.number="form.promotionalPrice" outlined type="number" step="0.01" min="0" label="Preço promocional (R$)" :error="invalidPromotion" error-message="O promocional deve ser maior que zero e menor que o regular.">
-          <template #append><q-icon name="info_outline" class="promo-info" tabindex="0" aria-label="Sobre o preço promocional"><q-tooltip>Opcional. Quando informado, deve ser menor que o preço regular e será o valor exibido no catálogo.</q-tooltip></q-icon></template>
+        <q-input v-model.number="form.regularPrice" outlined type="number" step="0.01" min="0" label="Preço regular (R$)" :error="invalidRegularPrice" error-message="Se informado, o preço regular deve ser maior que zero." />
+        <q-input v-model.number="form.promotionalPrice" outlined type="number" step="0.01" min="0" label="Preço promocional (R$)" :error="invalidPromotion" error-message="Informe um preço regular maior que o promocional.">
+          <template #append><q-icon name="info_outline" class="promo-info" tabindex="0" aria-label="Sobre o preço promocional"><q-tooltip>Opcional. Exige um preço regular maior e será o valor exibido no catálogo.</q-tooltip></q-icon></template>
         </q-input>
       </div>
       <h2>Fotos</h2>
